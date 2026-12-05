@@ -3179,3 +3179,19 @@ body.perf-lite .center-screen:before, body.perf-lite .center-screen:after{displa
 .setup-skip button:hover {
   opacity: 1;
 }
+/* Mobile fit (2026-12-05): the board rows scroll sideways inside their own box,
+   so the grid columns above them must be allowed to shrink. Without this, phones
+   laid the page out at ~600px and zoomed it out. */
+@media (max-width: 768px) {
+  .stage,
+  .board-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .stage > *,
+  .board-card,
+  .board-wrap,
+  .board-shell > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
