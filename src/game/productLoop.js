@@ -230,7 +230,16 @@ export function serializeLocalProgress(profile, extra = {}) {
 export function parseLocalProgress(raw, fallbackProfile = createPlayerProfile()) {
   try {
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid progress');
+    }
+    // Keep the extra fields saved by the overlay (onboarding, selected mini-game, …).
+    const reserved = ['version', 'profile', 'savedAt', 'recovered', '__proto__', 'constructor'];
+    const extra = Object.fromEntries(
+      Object.entries(parsed).filter(([key]) => !reserved.includes(key)),
+    );
     return {
+      ...extra,
       version: Number(parsed.version ?? 1),
       profile: parsed.profile ?? fallbackProfile,
       savedAt: parsed.savedAt ?? null,
