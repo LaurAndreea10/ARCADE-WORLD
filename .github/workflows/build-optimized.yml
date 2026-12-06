@@ -3,11 +3,13 @@ on:
   push:
     branches: [main]
     paths:
-      - arcade-world.bundle.js
       - arcade-world.bundle.css
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-optimized
+  cancel-in-progress: false
 jobs:
   minify:
     runs-on: ubuntu-latest
@@ -16,18 +18,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install minifiers
-        run: npm install --global terser clean-css-cli
-      - name: Build production assets
+      - name: Install pinned minifiers
+        run: npm install --global --ignore-scripts terser@5.36.0 clean-css-cli@5.6.3
+      - name: Build production CSS
+        run: cleancss -O2 -o arcade-world.bundle.min.css arcade-world.bundle.css
+      - name: Build production JS (manual runs only)
+        # arcade-world.bundle.min.js holds code (the Tri-Link bridge) that the readable
+        # bundle does not have yet, so it is never regenerated automatically.
+        if: github.event_name == 'workflow_dispatch'
         run: |
+          grep -q "ARCADE_GAME_RESULT" arcade-world.bundle.js || { echo "bundle.js is missing the Tri-Link bridge; refusing to overwrite the live min file"; exit 1; }
           terser arcade-world.bundle.js --compress --mangle --comments false --output arcade-world.bundle.min.js
-          cleancss -O2 -o arcade-world.bundle.min.css arcade-world.bundle.css
-          sed -i 's/arcade-world\.bundle\.css?v=32/arcade-world.bundle.min.css?v=33/' index.html
-          sed -i 's/arcade-world\.bundle\.js?v=32/arcade-world.bundle.min.js?v=33/' index.html
       - name: Commit optimized assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html arcade-world.bundle.min.js arcade-world.bundle.min.css
+          git add arcade-world.bundle.min.js arcade-world.bundle.min.css
           git diff --cached --quiet || git commit -m "build: publish optimized Arcade World bundles"
           git push

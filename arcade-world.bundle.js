@@ -112,7 +112,7 @@ function tile(i){return TILES[i]}
 function currentPlayer(){return state.players[state.activePlayer]}
 function currentTile(){return tile(currentPlayer().position)}
 function levelNeed(l){return 100+(l-1)*65}
-function safeText(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}
+function safeText(e){return String(e).replace(/[&<>"'`]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","`":"&#96;"}[e]))}function awScrub(e,t){if("string"==typeof e)return e.replace(/[<>"'`&\\]/g,"").slice(0,200);if("number"==typeof e)return Number.isFinite(e)?e:0;if("boolean"==typeof e||null===e)return e;if(t>5)return null;if(Array.isArray(e))return e.slice(0,500).map(e=>awScrub(e,t+1));if("object"==typeof e){const n={};for(const a of Object.keys(e).slice(0,200))"__proto__"!==a&&"constructor"!==a&&"prototype"!==a&&(n[awScrub(a,9)]=awScrub(e[a],t+1));return n}return null}function awInt(e,t,n,a){const s=Math.floor(Number(e));return Number.isFinite(s)?Math.max(t,Math.min(n,s)):a}function awClamp(e){return awInt(e,0,500,0)}function sanitizePlayer(e,t){const n=defaultPlayer(t);if(!e||"object"!=typeof e||Array.isArray(e))return n;const a=Object.assign(n,awScrub(e,0));for(const e of["coins","xp","totalWins","bonusTurns","skipTurns","boardPasses","bonusHits","trapHits","shopBuys"])a[e]=awInt(a[e],"coins"===e?-1e7:0,1e7,defaultPlayer(t)[e]);a.level=awInt(a.level,1,1e4,1),a.position=awInt(a.position,0,("undefined"!=typeof TILES?TILES.length:24)-1,0),a.name=String(a.name||"").slice(0,24)||"P"+(t+1),void 0!==a.avatar&&(a.avatar=String(a.avatar).slice(0,8)),void 0===a.color||/^#[0-9a-f]{3,8}$/i.test(String(a.color))||delete a.color,a.id=t;return a}function awApplySave(e){const t=Array.isArray(e.players)?e.players.slice(0,4):[];state.players=(t.length?t:[defaultPlayer(0),defaultPlayer(1)]).map(sanitizePlayer),state.multiplayerCount=awInt(e.multiplayerCount,2,4,Math.max(2,state.players.length)),state.activePlayer=awInt(e.activePlayer,0,3,0),state.selectedTile=awInt(e.selectedTile,0,("undefined"!=typeof TILES?TILES.length:24)-1,0),state.themeIndex=awInt(e.themeIndex,0,99,0),state.sound=!1!==e.sound}function awScrubPlayersInPlace(){for(const e of state.players||[])e&&(e.name=String(e.name||"").replace(/[<>"'`&\\]/g,"").slice(0,24)||"P",void 0!==e.avatar&&(e.avatar=String(e.avatar).replace(/[<>"'`&\\]/g,"").slice(0,8)),void 0===e.color||/^#[0-9a-f]{3,8}$/i.test(String(e.color))||delete e.color)}function awFrameOk(e){try{const t=document.getElementById("fullFrame");if(!t||e.source!==t.contentWindow||!state.fullSession||!state.fullSession.url)return!1;return e.origin===new URL(state.fullSession.url,location.href).origin}catch(e){return!1}}function awSyncConfirm(){try{return!localStorage.getItem(STORAGE)||confirm("Acest link înlocuiește progresul salvat pe acest dispozitiv. Continui? / This link replaces your saved progress on this device. Continue?")}catch(e){return!1}}function awClearSyncHash(){try{location.hash.includes("sync=")&&history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
 
 function defaultPlayer(i){return {id:i,name:'P'+(i+1),position:0,coins:120,xp:0,level:1,totalWins:0,bonusTurns:0,skipTurns:0,completed:[],visited:[0],questsDone:[],inventory:{shield:0,reroll:0,double:0,themeToken:0},badges:{},stats:{},history:[],boardPasses:0,bonusHits:0,trapHits:0,shopBuys:0,full:{started:0,finished:0,wins:0},chests:{common:0,rare:0,epic:0},unlocks:{}}}
 function defaultSave(){return {players:[defaultPlayer(0),defaultPlayer(1)],activePlayer:0,selectedTile:0,sound:true,themeIndex:0,multiplayerCount:2,lang:'ro',setupPlayers:2}}
@@ -120,9 +120,9 @@ function defaultSave(){return {players:[defaultPlayer(0),defaultPlayer(1)],activ
 function addXpToPlayer(p,amount){p.xp+=amount;while(p.xp>=levelNeed(p.level)){p.xp-=levelNeed(p.level);p.level++;p.bonusTurns++;toast(`${p.name} a urcat la level ${p.level} și a primit bonus turn!`,'green')}}
 function grantChest(p,rarity='common'){p.chests[rarity]=(p.chests[rarity]||0)+1;const roll=Math.random();if(rarity==='rare'&&roll<.45){p.coins+=90}else if(rarity==='rare'){addXpToPlayer(p,55)}else if(rarity==='epic'){p.coins+=130;addXpToPlayer(p,80);p.bonusTurns++}else{p.coins+=40}}
 
-function save(){localStorage.setItem(STORAGE,JSON.stringify({players:state.players,activePlayer:state.activePlayer,selectedTile:state.selectedTile,sound:state.sound,themeIndex:state.themeIndex,multiplayerCount:state.multiplayerCount,lang:state.lang,setupPlayers:state.setupPlayers}))}
-function load(){try{const raw=localStorage.getItem(STORAGE);if(!raw)return;const s=JSON.parse(raw);state.players=(s.players||[defaultPlayer(0),defaultPlayer(1)]).map((p,i)=>Object.assign(defaultPlayer(i),p));state.activePlayer=s.activePlayer||0;state.selectedTile=s.selectedTile||0;state.sound=s.sound!==false;state.themeIndex=s.themeIndex||0;state.multiplayerCount=s.multiplayerCount||state.players.length||2;state.lang=s.lang||'ro';state.setupPlayers=s.setupPlayers||state.multiplayerCount||2;}catch(e){}}
-function ensurePlayers(){while(state.players.length<state.multiplayerCount)state.players.push(defaultPlayer(state.players.length));state.players=state.players.slice(0,state.multiplayerCount)}
+function save(){awScrubPlayersInPlace();localStorage.setItem(STORAGE,JSON.stringify({players:state.players,activePlayer:state.activePlayer,selectedTile:state.selectedTile,sound:state.sound,themeIndex:state.themeIndex,multiplayerCount:state.multiplayerCount,lang:state.lang,setupPlayers:state.setupPlayers}))}
+function load(){try{const raw=localStorage.getItem(STORAGE);if(!raw)return;const s=JSON.parse(raw);if(!s||typeof s!=='object')return;awApplySave(s);state.lang=s.lang==='en'?'en':'ro';state.setupPlayers=awInt(s.setupPlayers,2,4,state.multiplayerCount)}catch(e){}}
+function ensurePlayers(){state.multiplayerCount=awInt(state.multiplayerCount,2,4,2);while(state.players.length<state.multiplayerCount)state.players.push(defaultPlayer(state.players.length));state.players=state.players.slice(0,state.multiplayerCount)}
 
 function dailyKey(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
 function hash(s){let h=0;for(let i=0;i<s.length;i++)h=((h<<5)-h)+s.charCodeAt(i);return Math.abs(h)}
@@ -316,7 +316,7 @@ function openFullGame(){const t=currentTile();if(!t.url)return toast('Nu există
 function closeFullGame(){q('fullFrame').src='about:blank';q('fullModal').classList.remove('open');state.fullSession=null}
 function openFullInTab(){if(state.fullSession)window.open(state.fullSession.url,'_blank','noopener,noreferrer')}
 function claimFull(result){if(!state.fullSession)return;const p=state.players[state.fullSession.player];state.activePlayer=state.fullSession.player;state.selectedTile=p.position;p.full.finished++;if(result==='win'){p.full.wins++;state.mode='full';const rr=claimReward(true,{coins:40,xp:30,score:180,partial:1.2,result:'full-win',source:'full'});burst();renderScreen('event',`<div class="event-card"><h3>🕹️ Full WIN</h3><p class="muted">Coins +${rr.coins} · XP +${rr.xp}</p></div>`)}else{state.mode='full';const rr=claimReward(false,{coins:20,xp:14,score:110,partial:.75,result:'full-finish',source:'full'});renderScreen('event',`<div class="event-card"><h3>🏁 Full FINISH</h3><p class="muted">Coins +${rr.coins} · XP +${rr.xp}</p></div>`)}closeFullGame();save();renderAll()}
-window.addEventListener('message',ev=>{if(!ev.data||typeof ev.data!=='object'||!state.fullSession)return;if(ev.data.type==='arcade-world-result'){if(ev.data.result==='win')claimFull('win');if(ev.data.result==='finish')claimFull('finish')}})
+window.addEventListener('message',ev=>{if(!awFrameOk(ev)||!ev.data||typeof ev.data!=='object'||!state.fullSession)return;if(ev.data.type==='arcade-world-result'){if(ev.data.result==='win')claimFull('win');if(ev.data.result==='finish')claimFull('finish')}})
 
 function toggleModal(id,on){q(id).classList[on?'add':'remove']('open')}
 function openSavePanel(){toggleModal('saveModal',true)}
@@ -793,13 +793,8 @@ init();
   };
 
   function applyImportedSave(data){
-    if(data.players){
-      state.players = (data.players || []).map((p,i)=>Object.assign(defaultPlayer(i), p));
-      state.activePlayer = data.activePlayer || 0;
-      state.selectedTile = data.selectedTile || 0;
-      state.sound = data.sound !== false;
-      state.themeIndex = data.themeIndex || 0;
-      state.multiplayerCount = data.multiplayerCount || state.players.length || 2;
+    if(data && typeof data === 'object' && Array.isArray(data.players)){
+      awApplySave(data);
       ensurePlayers();
       save();
       renderAll();
@@ -828,6 +823,7 @@ init();
   window.loadSyncFromUrl = function(){
     const m = location.hash.match(/sync=([^&]+)/);
     if(!m) return toast('Nu există sync code în URL','red');
+    if(!awSyncConfirm()){ awClearSyncHash(); return toast('Sync anulat','red'); }
     try{
       const data = decodePayload(decodeURIComponent(m[1]));
       applyImportedSave(data);
@@ -835,6 +831,7 @@ init();
     }catch(e){
       toast('Sync code invalid','red');
     }
+    awClearSyncHash();
   };
 
   function bridgeStatus(cls, text){
@@ -899,15 +896,15 @@ init();
     if(!data || typeof data !== 'object') return null;
     if(data.type === 'arcade-world-ready') return { kind:'ready', score:data.score||0 };
     if(data.type === 'arcade-world-score') return { kind:'score', score:Number(data.score)||0 };
-    if(data.type === 'arcade-world-result') return { kind:'result', result:data.result, score:Number(data.score)||0, coins:Number(data.coins)||0, xp:Number(data.xp)||0 };
-    if(data.type === 'game-result') return { kind:'result', result:data.outcome || data.result, score:Number(data.score)||0, coins:Number(data.coins)||0, xp:Number(data.xp)||0 };
+    if(data.type === 'arcade-world-result') return { kind:'result', result:data.result, score:Number(data.score)||0, coins:awClamp(data.coins), xp:awClamp(data.xp) };
+    if(data.type === 'game-result') return { kind:'result', result:data.outcome || data.result, score:Number(data.score)||0, coins:awClamp(data.coins), xp:awClamp(data.xp) };
     if(data.type === 'score-update') return { kind:'score', score:Number(data.score)||0 };
-    if(data.result && (data.win !== undefined || data.score !== undefined)) return { kind:'result', result:data.result, score:Number(data.score)||0, coins:Number(data.coins)||0, xp:Number(data.xp)||0 };
+    if(data.result && (data.win !== undefined || data.score !== undefined)) return { kind:'result', result:data.result, score:Number(data.score)||0, coins:awClamp(data.coins), xp:awClamp(data.xp) };
     return null;
   }
 
   window.addEventListener('message', function(ev){
-    if(!state.fullSession) return;
+    if(!state.fullSession || !awFrameOk(ev)) return;
     const msg = normalizeBridgeMessage(ev.data);
     if(!msg) return;
     state.bridge.raw = ev.data;
@@ -1947,7 +1944,7 @@ function startPvpForFamily(fam){
   }
   const oldCloseFull = window.closeFullGame;
   if(oldCloseFull){ window.closeFullGame = function(){ if(state.bridge.timer) clearTimeout(state.bridge.timer); state.loading=false; oldCloseFull(); }; }
-  window.addEventListener('message', function(ev){ const d=ev.data||{}; if(!d||typeof d!=='object') return; if(d.type==='arcade-world-bridge'){ state.bridge.handshake=true; state.bridge.status=d.status||'bridge'; if(typeof d.score==='number') state.bridge.score=d.score; renderAll(); } if(d.type==='arcade-world-autoclaim'){ if(d.result==='win' && window.claimFullSmart) claimFullSmart('win', d); else if(window.claimFullSmart) claimFullSmart('finish', d); } });
+  window.addEventListener('message', function(ev){ if(!awFrameOk(ev)) return; const d=ev.data||{}; if(!d||typeof d!=='object') return; if(d.type==='arcade-world-bridge'){ state.bridge.handshake=true; state.bridge.status=safeText(String(d.status||'bridge').slice(0,40)); if(typeof d.score==='number') state.bridge.score=d.score; renderAll(); } if(d.type==='arcade-world-autoclaim'){ if(d.result==='win' && window.claimFullSmart) claimFullSmart('win', d); else if(window.claimFullSmart) claimFullSmart('finish', d); } });
 
   // menu hooks / visual polish
   const oldRenderAll = window.renderAll;
@@ -2482,7 +2479,7 @@ function renderStartConfigurator(){
   window.loadFromSlot = function(i){ const raw=localStorage.getItem(STORAGE+'_slot_'+i); if(!raw) return toast('Slot gol','red'); localStorage.setItem(STORAGE, raw); if(typeof load==='function') load(); if(typeof ensurePlayers==='function') ensurePlayers(); renderAll(); renderScreen('details'); closeModal(); toast('Slot încărcat','green'); };
   window.deleteSlot = function(i){ localStorage.removeItem(STORAGE+'_slot_'+i); toast('Slot șters','red'); openSaveSlots(); };
   window.exportSlotJson = function(){ const raw=localStorage.getItem(STORAGE)||'{}'; document.getElementById('slotJsonBox').value = raw; };
-  window.importSlotPrompt = function(){ const box=document.getElementById('slotJsonBox'); if(!box || !box.value.trim()) return toast('Lipește JSON','red'); try{ JSON.parse(box.value); localStorage.setItem(STORAGE, box.value); if(typeof load==='function') load(); ensurePlayers(); renderAll(); renderScreen('details'); toast('Import reușit','green'); }catch(e){ toast('JSON invalid','red'); } };
+  window.importSlotPrompt = function(){ const box=document.getElementById('slotJsonBox'); if(!box || !box.value.trim()) return toast('Lipește JSON','red'); try{ const s=JSON.parse(box.value); if(!s||typeof s!=='object'||!Array.isArray(s.players)) throw 0; localStorage.setItem(STORAGE, box.value); if(typeof load==='function') load(); ensurePlayers(); renderAll(); renderScreen('details'); toast('Import reușit','green'); }catch(e){ toast('JSON invalid','red'); } };
 
   function bestFamily(p){ const entries=Object.entries(p.stats||{}).filter(([k,v])=>/Wins$/.test(k)); if(!entries.length) return '—'; entries.sort((a,b)=>b[1]-a[1]); return entries[0][0].replace('Wins',''); }
   window.openStatsScreen = function(){

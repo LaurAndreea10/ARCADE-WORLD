@@ -1,3 +1,15 @@
+# Security fixes from the Cloudflare security-audit run — 2026-12-06
+
+- **#sync= link / save import XSS (medium):** every save that is loaded, imported, synced or slot-restored now goes through one validator (`sanitizePlayer` / `awApplySave`). It strips markup characters from all strings, drops `__proto__`-style keys, allowlists colours and clamps every number. `save()` also scrubs names, so typed names are covered. `safeText` now escapes quotes and backticks. Leaderboard score and date are escaped.
+- **Sync links ask first:** a `#sync=` link asks for confirmation before it replaces an existing save, and the fragment is removed from the address afterwards.
+- **Cross-window messages:** the full-game bridge listeners accept messages only from the embedded `#fullFrame` window and the origin of the game that is open (`awFrameOk`). Coins/XP from a game are clamped to 0–500. The bridge status is escaped.
+- **Raw slot JSON import** must contain a `players` array.
+- **Tri-Link service worker** deletes only its own `tri-link-*` caches (the origin is shared with other apps) and caches only same-origin OK responses.
+- **Dialog close** sets the embedded game to `about:blank` so it really stops.
+- **CI:** `build-optimized.yml` no longer regenerates `arcade-world.bundle.min.js` from `arcade-world.bundle.js` on push (that would drop the min-only Tri-Link bridge). JS minify is manual and guarded; minifiers are pinned and run with `--ignore-scripts`. `quality.yml` gets `permissions: contents: read`.
+- Fixes applied to both `arcade-world.bundle.min.js` (live, `?v=36`) and `arcade-world.bundle.js`.
+- Tests: new `tests/saveGuard.test.js` runs the shipped helpers. Vitest 52/52. Sandboxed Chromium regression: the #sync= payload no longer runs, whether the prompt is accepted or dismissed. Forged opener messages change nothing. A legitimate embedded-game result is still rewarded.
+
 # Candy Route v4 launcher — 2026-10-27
 
 - Updated the existing Candy Route card for the story map, visual creator and local tournaments.
